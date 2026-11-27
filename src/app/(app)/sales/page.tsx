@@ -417,6 +417,17 @@ export default async function SalesPage({
         </form>
       </section>
 
+      <section id="credit-note" aria-labelledby="credit-note-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <p className="text-sm font-semibold text-[var(--solva-blue-700)]">Customer returns</p>
+        <h2 id="credit-note-heading" className="mt-1 text-xl font-semibold text-slate-950">Generate Credit Note</h2>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 p-4">
+          <p className="text-sm text-slate-700">Document only. Invoice balances and stock are not updated.</p>
+          <Link href="/sales/returns" prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--solva-blue-700)] px-4 text-sm font-semibold text-white">
+            <FileText className="h-4 w-4" aria-hidden="true" /> Create Credit Note
+          </Link>
+        </div>
+      </section>
+
       <section id="product-quantity-reports" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
           <div><p className="text-sm font-semibold text-[var(--solva-blue-700)]">Product quantities sold</p><h2 className="mt-1 text-xl font-semibold text-slate-950">Generate Product Sales Report</h2></div>

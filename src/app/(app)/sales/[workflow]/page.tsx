@@ -30,7 +30,7 @@ const workflows: Record<string, { title: string; description: string; fields: st
   },
   returns: {
     title: "Customer Returns",
-    description: "Create return and credit workflows for rejected or returned delivery items. Solva generates the return or credit note number.",
+    description: "Generate a credit note document for returned or rejected goods. This does not update invoice balances or stock.",
     fields: ["Customer", "Invoice", "Product", "Returned quantity", "Reason", "Disposition", "Credit required"],
   },
   "debtor-ageing": {
@@ -105,7 +105,7 @@ export default async function SalesWorkflowPage({
         )}
         <div className="mt-6">
           <button name="intent" value="Submitted" className="inline-flex min-h-11 items-center justify-center rounded-md bg-emerald-700 px-5 py-3 text-sm font-semibold text-white">
-            {workflow === "invoices" ? "Create invoice" : "Submit"}
+            {workflow === "invoices" ? "Create invoice" : workflow === "returns" ? "Generate Credit Note" : "Submit"}
           </button>
         </div>
       </PersistedForm>
