@@ -4,7 +4,6 @@ import { CustomerInvoiceSearch } from "@/components/app/customer-invoice-search"
 import { SalesHistory } from "@/components/app/sales-history";
 import { SearchableSelect } from "@/components/app/searchable-select";
 import { ProductQuantityReportForm } from "@/components/app/product-quantity-report-form";
-import { CreditNoteForm } from "@/components/app/credit-note-form";
 import { completeProcessAction, reverseSalesInvoiceAction } from "@/app/(app)/actions";
 import { PersistedForm } from "@/components/app/persisted-form";
 import { PinProtectedSubmitButton } from "@/components/app/pin-protected-export";
@@ -340,6 +339,7 @@ export default async function SalesPage({
             </p>
             <SalesHistory initialQuery={historyCustomerQuery} rows={completedInvoices.map((invoice) => ({
               id: invoice.id,
+              canCredit: ["posted", "partially_paid", "paid", "overdue"].includes(invoice.status ?? ""),
               customerName: customerName(invoice),
               invoiceNumber: invoice.invoice_number ?? "",
               invoiceDate: invoice.invoice_date ?? "",
@@ -422,11 +422,7 @@ export default async function SalesPage({
         <p className="text-sm font-semibold text-[var(--solva-blue-700)]">Customer returns</p>
         <h2 id="credit-note-heading" className="mt-1 text-xl font-semibold text-slate-950">Generate Credit Note</h2>
         <p className="mt-2 text-sm text-slate-700">Document only. Invoice balances and stock are not updated.</p>
-        <CreditNoteForm
-          customers={customers.map((customer) => ({ id: customer.id, label: customer.customer_name || customer.customer_code || "Unnamed customer" }))}
-          invoices={activeInvoices.filter((invoice) => invoice.invoice_number && invoice.status !== "draft").sort(newestInvoiceFirst).map((invoice) => ({ id: invoice.id, customerId: invoice.customer_id, number: invoice.invoice_number! }))}
-          products={products}
-        />
+        <p className="mt-2 text-sm">Use <strong>Create Credit Note</strong> beside the original invoice in Sales History or the payment confirmation queue.</p>
       </section>
 
       <section id="product-quantity-reports" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
@@ -695,6 +691,7 @@ export default async function SalesPage({
                         <p className="text-xs leading-5 text-slate-500">Use the full balance for paid, or a smaller amount for part payment.</p>
                       </PersistedForm>
                     )}
+                    {["posted", "partially_paid", "paid", "overdue"].includes(invoice.status ?? "") ? <Link href={`/sales/credit-note/${invoice.id}`} prefetch={false} className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700">Create Credit Note</Link> : null}
                     <a href={salesDocumentHref(invoice, "Invoice")} className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700">
                       Download invoice
                     </a>

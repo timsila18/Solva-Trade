@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ChevronDown, FileText, Search, X } from "lucide-react";
 
 export type SalesHistoryRow = {
   id: string;
+  canCredit?: boolean;
   customerName: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -55,6 +57,7 @@ function HistoryList({ rows, initialQuery }: { rows: SalesHistoryRow[]; initialQ
             <p className="font-semibold text-slate-800">KES {row.total.toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <div className="flex flex-wrap gap-2">
               <a href={href("Invoice")} className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">Invoice</a>
+              {row.canCredit ? <Link href={`/sales/credit-note/${row.id}`} prefetch={false} className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">Create Credit Note</Link> : null}
               <a href={href("Sales Receipt")} className="inline-flex min-h-9 items-center justify-center rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white">Receipt</a>
             </div>
           </div>
