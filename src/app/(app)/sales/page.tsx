@@ -4,6 +4,7 @@ import { CustomerInvoiceSearch } from "@/components/app/customer-invoice-search"
 import { SalesHistory } from "@/components/app/sales-history";
 import { SearchableSelect } from "@/components/app/searchable-select";
 import { ProductQuantityReportForm } from "@/components/app/product-quantity-report-form";
+import { CreditNoteForm } from "@/components/app/credit-note-form";
 import { completeProcessAction, reverseSalesInvoiceAction } from "@/app/(app)/actions";
 import { PersistedForm } from "@/components/app/persisted-form";
 import { PinProtectedSubmitButton } from "@/components/app/pin-protected-export";
@@ -420,12 +421,12 @@ export default async function SalesPage({
       <section id="credit-note" aria-labelledby="credit-note-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold text-[var(--solva-blue-700)]">Customer returns</p>
         <h2 id="credit-note-heading" className="mt-1 text-xl font-semibold text-slate-950">Generate Credit Note</h2>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 p-4">
-          <p className="text-sm text-slate-700">Document only. Invoice balances and stock are not updated.</p>
-          <Link href="/sales/returns" prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--solva-blue-700)] px-4 text-sm font-semibold text-white">
-            <FileText className="h-4 w-4" aria-hidden="true" /> Create Credit Note
-          </Link>
-        </div>
+        <p className="mt-2 text-sm text-slate-700">Document only. Invoice balances and stock are not updated.</p>
+        <CreditNoteForm
+          customers={customers.map((customer) => ({ id: customer.id, label: customer.customer_name || customer.customer_code || "Unnamed customer" }))}
+          invoices={activeInvoices.filter((invoice) => invoice.invoice_number && invoice.status !== "draft").sort(newestInvoiceFirst).map((invoice) => ({ id: invoice.id, customerId: invoice.customer_id, number: invoice.invoice_number! }))}
+          products={products}
+        />
       </section>
 
       <section id="product-quantity-reports" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
