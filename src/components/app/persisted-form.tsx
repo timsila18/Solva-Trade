@@ -18,7 +18,7 @@ type Props = Omit<React.FormHTMLAttributes<HTMLFormElement>, "onChange" | "onInp
 const SKIP_NAMES = new Set(["module", "process", "document", "intent", "returnTo", "next", "draftKey"]);
 
 function shouldPersist(name: string) {
-  return name && !SKIP_NAMES.has(name) && !name.startsWith("label_");
+  return name && name !== "field_payment_pin" && !SKIP_NAMES.has(name) && !name.startsWith("label_");
 }
 
 function readSaved(key: string): SavedForm | null {

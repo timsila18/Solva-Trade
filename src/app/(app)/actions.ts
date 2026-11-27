@@ -17,7 +17,7 @@ function safeText(value: FormDataEntryValue | null, fallback: string) {
 function documentFieldParams(formData: FormData) {
   const params = new URLSearchParams();
   for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("field_") || typeof value !== "string" || !value.trim()) continue;
+    if (key === "field_payment_pin" || !key.startsWith("field_") || typeof value !== "string" || !value.trim()) continue;
     const fieldKey = key.slice("field_".length);
     const label = safeText(formData.get(`label_${fieldKey}`), fieldKey.replaceAll("_", " "));
     params.append(`field_${fieldKey}`, value.trim());
@@ -241,7 +241,7 @@ function normalizedLookup(value: string) {
 function fieldsPayload(formData: FormData) {
   const fields: Record<string, { label: string; value: string }> = {};
   for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("field_") || typeof value !== "string" || !value.trim()) continue;
+    if (key === "field_payment_pin" || !key.startsWith("field_") || typeof value !== "string" || !value.trim()) continue;
     const fieldKey = key.slice("field_".length);
     fields[fieldKey] = {
       label: safeText(formData.get(`label_${fieldKey}`), fieldKey.replaceAll("_", " ")),
@@ -742,7 +742,17 @@ async function postCustomerPayment(
   amountOverride?: number,
 ) {
   const admin = createSupabaseAdminClient();
-  const { businessId, branchId } = await getWorkspaceContextForClient(admin, userId, fallbackBusinessId);
+  const businessId = (await getActiveBusinessId()) || fallbackBusinessId;
+  if (!businessId) throw new Error("No active business was selected.");
+  const { data: membership, error: membershipError } = await admin.from("business_memberships")
+    .select("id").eq("business_id", businessId).eq("user_id", userId).eq("active", true).limit(1).maybeSingle();
+  if (membershipError) throw new Error("Could not verify access to this workspace. Please try again.");
+  if (!membership) throw new Error("You do not have access to this workspace.");
+  const { data: branch, error: branchError } = await admin.from("branches").select("id")
+    .eq("business_id", businessId).eq("active", true).order("is_default", { ascending: false }).order("id").limit(1).maybeSingle();
+  if (branchError) throw new Error("Could not load the payment branch. Please try again.");
+  if (!branch) throw new Error("No active branch is available for this payment.");
+  const branchId = String(branch.id);
   const invoiceId = invoiceIdOverride ?? getField(formData, "invoice_id");
   const customerId = getField(formData, "customer_id") || null;
   const collectionCustomerIds = getField(formData, "collection_customer_ids")
@@ -809,6 +819,7 @@ async function postCustomerPayment(
   const remainingBalance = allocations.reduce((sum, allocation) => sum + Number(allocation.balanceDue ?? 0), 0);
 
   return {
+    branchId,
     paymentId: String(result.paymentId ?? ""),
     paymentNumber: String(result.paymentNumber ?? paymentNumber),
     amountReceived: Number(result.amountReceived ?? amount),
@@ -1900,9 +1911,10 @@ async function persistWorkflowRecord(
   businessId: string,
   source?: { table: string; id?: string | null },
   generatedReference?: string,
+  postedBranchId?: string,
 ) {
   const admin = await createSupabaseServerClient();
-  const { branchId } = await getWorkspaceContextForClient(admin, userId, businessId);
+  const branchId = postedBranchId ?? (await getWorkspaceContextForClient(admin, userId, businessId)).branchId;
   const moduleName = safeText(formData.get("module"), "Solva Trade");
   const processName = safeText(formData.get("process"), "Business process");
   const documentName = safeText(formData.get("document"), processName);
@@ -2217,6 +2229,7 @@ export async function completeProcessAction(formData: FormData) {
     (moduleName === "Purchasing" && processName === "Goods Received Notes");
   if (!usesSavedDocumentExport) documentFieldParams(formData).forEach((value, key) => params.append(key, value));
   let generatedReference: string | undefined;
+  let postedPayment: { paymentId: string; branchId: string } | undefined;
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -2239,6 +2252,7 @@ export async function completeProcessAction(formData: FormData) {
       }
       if (intent.toLowerCase().includes("submit") && moduleName === "Sales" && processName === "Customer Payments") {
         const result = await postCustomerPayment(formData, user.id, businessId);
+        postedPayment = result;
         revalidatePath("/dashboard");
         revalidatePath("/sales");
         generatedReference = result.paymentNumber;
@@ -2313,7 +2327,13 @@ export async function completeProcessAction(formData: FormData) {
         generatedReference = reference.value;
         appendGeneratedDocumentField(params, reference.key, reference.label, reference.value);
       }
-      await persistWorkflowRecord(formData, user.id, businessId, undefined, generatedReference);
+      try {
+        await persistWorkflowRecord(formData, user.id, businessId, postedPayment ? { table: "customer_payments", id: postedPayment.paymentId } : undefined, generatedReference, postedPayment?.branchId);
+      } catch (recordError) {
+        if (!postedPayment) throw recordError;
+        // The atomic payment already recorded its own audit and allocations.
+        console.warn("Payment posted; supplemental workflow record failed", { paymentId: postedPayment.paymentId, error: recordError });
+      }
 
       try {
         const admin = createSupabaseAdminClient();

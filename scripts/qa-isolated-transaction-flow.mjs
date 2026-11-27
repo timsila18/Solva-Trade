@@ -113,6 +113,19 @@ try {
   await page.goto(`${base}/sales`, { waitUntil: "networkidle", timeout: 60000 });
   const pending = page.locator("article").filter({ has: page.getByRole("heading", { name: (await checked(admin.from("sales_invoices").select("invoice_number").eq("id", invoiceId).single())).invoice_number, exact: true }) });
   assert.equal(await pending.count(), 1, "Sale must appear once in pending payment queue");
+  if (process.env.SOLVA_QA_PAYMENT_PIN) {
+    await pending.locator("summary").filter({ hasText: "Confirm & receipt" }).click();
+    await pending.getByPlaceholder("Owner PIN", { exact: true }).last().fill(process.env.SOLVA_QA_PAYMENT_PIN);
+    const payment = await complete("Confirm payment");
+    assert.ok(payment.get("paymentId"));
+    assert.ok(!payment.has("field_payment_pin"));
+    const settled = await checked(admin.from("sales_invoices").select("balance_due,amount_paid").eq("business_id", businessId).eq("id", invoiceId).single());
+    assert.equal(Number(settled.balance_due), 0);
+    assert.equal(Number(settled.amount_paid), 6300);
+    const receipts = await checked(admin.from("customer_payments").select("id").eq("business_id", businessId));
+    assert.equal(receipts.length, 1);
+    await documentCheck(await page.getByRole("link", { name: "Download PDF", exact: true }).getAttribute("href"), "Sales receipt", false);
+  }
   assert.deepEqual(runtimeErrors, []);
   console.log("PASS live submit-to-database-to-PDF flow; no browser runtime errors");
 } finally {
