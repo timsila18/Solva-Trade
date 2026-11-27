@@ -815,6 +815,7 @@ async function postCustomerPayment(
     allocatedAmount?: number | string;
     allocations?: { invoiceId?: string; invoiceNumber?: string; amount?: number | string; balanceDue?: number | string }[];
   };
+  if (!result.paymentId) throw new Error("The payment could not be verified. Check the invoice balance and payment history before trying again.");
   const allocations = Array.isArray(result.allocations) ? result.allocations : [];
   const remainingBalance = allocations.reduce((sum, allocation) => sum + Number(allocation.balanceDue ?? 0), 0);
 
@@ -2238,6 +2239,9 @@ export async function completeProcessAction(formData: FormData) {
     const businessId =
       (await getActiveBusinessId()) ||
       (typeof user?.app_metadata?.active_business_id === "string" ? user.app_metadata.active_business_id : null);
+
+    if (!user) throw new Error("Your session has expired. Sign in again before resubmitting.");
+    if (!businessId) throw new Error("No active business was selected. Open your workspace and try again.");
 
     if (user && businessId) {
       if (intent.toLowerCase().includes("submit") && moduleName === "Sales" && processName === "Invoices") {

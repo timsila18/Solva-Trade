@@ -69,8 +69,9 @@ function HistoryList({ rows, initialQuery }: { rows: SalesHistoryRow[]; initialQ
   </div>;
 }
 
-export function SalesHistory({ rows, initialQuery = "" }: { rows: SalesHistoryRow[]; initialQuery?: string }) {
+export function SalesHistory({ rows, initialQuery = "", standalone = false }: { rows: SalesHistoryRow[]; initialQuery?: string; standalone?: boolean }) {
   const [open, setOpen] = useState(Boolean(initialQuery));
+  if (standalone) return <HistoryList rows={rows} initialQuery={initialQuery} />;
   return <details className="mt-4 rounded-md border border-slate-200 bg-white" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md bg-[var(--solva-blue-700)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--solva-blue-800)]">
       <span className="inline-flex items-center gap-2"><FileText className="h-4 w-4" />Sales History</span>

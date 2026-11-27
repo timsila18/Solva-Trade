@@ -113,7 +113,34 @@ try {
   await page.goto(`${base}/sales`, { waitUntil: "networkidle", timeout: 60000 });
   const pending = page.locator("article").filter({ has: page.getByRole("heading", { name: (await checked(admin.from("sales_invoices").select("invoice_number").eq("id", invoiceId).single())).invoice_number, exact: true }) });
   assert.equal(await pending.count(), 1, "Sale must appear once in pending payment queue");
+  if (process.env.SOLVA_QA_CREDIT_NOTE === "yes") {
+    await pending.getByRole("link", { name: "Create Credit Note" }).click();
+    await page.getByRole("heading", { name: "Create Credit Note" }).waitFor();
+    await page.getByLabel("Invoice item").selectOption({ index: 1 });
+    await page.getByLabel("Returned quantity").fill("1");
+    await page.getByLabel("Reason", { exact: true }).fill("Isolated QA credit note");
+    await complete("Generate Credit Note");
+    await documentCheck(await page.getByRole("link", { name: "Download PDF", exact: true }).getAttribute("href"), "Credit note", false);
+    const unchanged = await checked(admin.from("sales_invoices").select("balance_due").eq("business_id", businessId).eq("id", invoiceId).single());
+    assert.equal(Number(unchanged.balance_due), 6300);
+    const stock = await checked(admin.from("stock_balances").select("available_quantity").eq("business_id", businessId));
+    assert.equal(stock.length, 21);
+    stock.forEach((row) => assert.equal(Number(row.available_quantity), 8));
+    await page.goto(`${base}/sales`, { waitUntil: "networkidle", timeout: 60000 });
+  }
   if (process.env.SOLVA_QA_PAYMENT_PIN) {
+    if (process.env.SOLVA_QA_RELEASE_GATE === "yes") {
+      await pending.locator("summary").filter({ hasText: "Confirm & receipt" }).click();
+      await pending.getByLabel("Amount received").fill("1000");
+      await pending.locator('[name="field_payment_pin"]').fill(process.env.SOLVA_QA_PAYMENT_PIN);
+      await complete("Confirm payment");
+      await page.goto(`${base}/sales`, { waitUntil: "networkidle", timeout: 60000 });
+      await pending.getByText("PART PAID", { exact: true }).waitFor();
+      const partial = await checked(admin.from("sales_invoices").select("balance_due,amount_paid").eq("business_id", businessId).eq("id", invoiceId).single());
+      assert.equal(Number(partial.balance_due), 5300);
+      assert.equal(Number(partial.amount_paid), 1000);
+      console.log("PASS part payment stays in pending queue with correct balance");
+    }
     await pending.locator("summary").filter({ hasText: "Confirm & receipt" }).click();
     await pending.getByPlaceholder("Owner PIN", { exact: true }).last().fill(process.env.SOLVA_QA_PAYMENT_PIN);
     const payment = await complete("Confirm payment");
@@ -123,8 +150,40 @@ try {
     assert.equal(Number(settled.balance_due), 0);
     assert.equal(Number(settled.amount_paid), 6300);
     const receipts = await checked(admin.from("customer_payments").select("id").eq("business_id", businessId));
-    assert.equal(receipts.length, 1);
+    assert.equal(receipts.length, process.env.SOLVA_QA_RELEASE_GATE === "yes" ? 2 : 1);
     await documentCheck(await page.getByRole("link", { name: "Download PDF", exact: true }).getAttribute("href"), "Sales receipt", false);
+  }
+  if (process.env.SOLVA_QA_RELEASE_GATE === "yes") {
+    await page.goto(`${base}/sales#sales-reports`, { waitUntil: "networkidle", timeout: 60000 });
+    for (const id of ["customer-sales-reports", "product-quantity-reports", "supplier-sales-reports", "vat-filing-report"]) {
+      const form = page.locator(`#${id} form`);
+      await form.waitFor();
+      const query = new URLSearchParams(await form.evaluate((element) => [...new FormData(element)]));
+      query.set("format", "pdf");
+      if (id === "supplier-sales-reports") {
+        const denied = await context.request.get(`${base}/api/exports?${query}`);
+        assert.equal(denied.status(), 403);
+        query.set("ownerPin", process.env.SOLVA_QA_PAYMENT_PIN);
+      }
+      await documentCheck(`/api/exports?${query}`, id, false);
+    }
+    await page.goto(`${base}/sales/invoices`, { waitUntil: "networkidle", timeout: 60000 });
+    await page.getByPlaceholder("Or type new customer name and continue", { exact: true }).fill("QA REVERSAL CUSTOMER");
+    await page.locator('[name="field_line_0_quantity"]').fill("1");
+    const second = await complete("Create invoice");
+    const reversedId = second.get("invoiceId");
+    assert.ok(reversedId);
+    await page.goto(`${base}/sales`, { waitUntil: "networkidle", timeout: 60000 });
+    const reverse = page.locator(`form:has([name="invoiceId"][value="${reversedId}"])`);
+    await reverse.locator("..").locator("summary").click();
+    await reverse.locator('[name="reverse_pin"]').fill(process.env.SOLVA_QA_PAYMENT_PIN);
+    await complete("Confirm reverse");
+    const reversed = await checked(admin.from("sales_invoices").select("status,balance_due").eq("business_id", businessId).eq("id", reversedId).single());
+    assert.equal(reversed.status, "reversed");
+    assert.equal(Number(reversed.balance_due), 0);
+    const restored = await checked(admin.from("stock_balances").select("available_quantity").eq("business_id", businessId));
+    restored.forEach((row) => assert.equal(Number(row.available_quantity), 8));
+    console.log("PASS reversal restores stock and clears the open balance");
   }
   assert.deepEqual(runtimeErrors, []);
   console.log("PASS live submit-to-database-to-PDF flow; no browser runtime errors");

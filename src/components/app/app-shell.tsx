@@ -2,9 +2,15 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   Bell,
+  Boxes,
+  ChevronDown,
   CircleHelp,
   LogIn,
   LogOut,
+  House,
+  FileBarChart,
+  ShoppingBag,
+  Users,
   PackagePlus,
   ReceiptText,
   Settings,
@@ -12,6 +18,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { QuickCommand } from "@/components/app/quick-command";
+import { WorkspaceNavLink } from "@/components/app/workspace-nav-link";
 import { PwaInstallButton } from "@/components/pwa-install-button";
 import { navigationItems } from "@/lib/navigation";
 import { canPerformAction } from "@/lib/permissions";
@@ -19,14 +26,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseUser } from "@/lib/supabase/server";
 import type { CoreRole, Membership } from "@/lib/types";
 
-const priorityNav = [
+const primaryLabels = [
   "Dashboard",
   "Sales",
-  "Customers",
+  "Purchases",
   "Inventory",
-  "Cash & Bank",
+  "Customers",
   "Reports",
-  "Support",
 ];
 
 const quickCreate = [
@@ -35,13 +41,8 @@ const quickCreate = [
   { label: "Receive Stock", href: "/purchases/goods-received", icon: PackagePlus },
 ];
 
-const navGroups = [
-  { label: "Command", items: ["Dashboard", "Insights", "Reports"] },
-  { label: "Trading", items: ["Sales", "Customers", "Purchases", "Suppliers"] },
-  { label: "Stock & Routes", items: ["Inventory", "Products", "Distribution"] },
-  { label: "Money", items: ["Cash & Bank", "Expenses", "Accounting", "Financials", "Tax"] },
-  { label: "Company", items: ["Team", "Branches", "Warehouses", "Settings", "Billing", "Imports", "Audit Trail", "Support"] },
-];
+const navLabel = (label: string) => label === "Dashboard" ? "Home" : label === "Inventory" ? "Stock" : label;
+const navIcons = { Dashboard: House, Sales: ReceiptText, Purchases: ShoppingBag, Inventory: Boxes, Customers: Users, Reports: FileBarChart };
 
 const defaultNavBadges: Record<string, string> = {
   Reports: "New",
@@ -239,7 +240,15 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const nav = navigationItems.filter(
     (item) => !item.permission || canPerformAction(membership, item.permission),
   );
-  const mainNav = nav.filter((item) => priorityNav.includes(item.label));
+  const primaryNav = primaryLabels.flatMap((label) => nav.filter((item) => item.label === label));
+  const moreNav = nav.filter((item) => !primaryLabels.includes(item.label));
+  const navLink = (item: typeof nav[number]) => {
+    const Icon = navIcons[item.label as keyof typeof navIcons];
+    return <WorkspaceNavLink key={item.href} href={item.href}>
+    <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}{navLabel(item.label)}</span>
+    {navBadges[item.label] ? <span className="rounded-md bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-slate-900">{navBadges[item.label]}</span> : null}
+  </WorkspaceNavLink>;
+  };
 
   return (
     <div className="min-h-screen bg-[#f3f6fa] text-slate-950">
@@ -262,44 +271,12 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-6 pr-2">
-          <nav className="space-y-5 pr-2">
-            {navGroups.map((group) => {
-              const groupItems = nav.filter((item) => group.items.includes(item.label));
-              if (groupItems.length === 0) return null;
-              return (
-                <div key={group.label} className="border-b border-white/10 pb-4 last:border-b-0">
-                  <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200/70">
-                    {group.label}
-                  </p>
-                  <div className="mt-2 grid gap-1">
-                    {groupItems.map((item, index) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        prefetch={false}
-                        className={`flex min-h-10 items-center justify-between rounded-[6px] px-3 py-2 text-sm font-medium transition ${
-                          index === 0 && group.label === "Command"
-                            ? "bg-white/12 text-white ring-1 ring-cyan-200/20"
-                            : "text-blue-50/75 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                        <span className="flex items-center gap-2">
-                          {navBadges[item.label] ? (
-                            <span className="rounded-md bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-[var(--solva-navy-900)]">
-                              {navBadges[item.label]}
-                            </span>
-                          ) : null}
-                          {item.status === "next_phase" ? (
-                            <span className="text-[10px] uppercase text-cyan-200/70">Soon</span>
-                          ) : null}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+          <nav aria-label="Workspace" className="grid gap-1">
+            {primaryNav.map((item) => navLink(item))}
+            {moreNav.length ? <details className="mt-2 border-t border-white/15 pt-2">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-md px-3 text-sm font-semibold text-white">More <ChevronDown className="h-4 w-4" aria-hidden="true" /></summary>
+              <div className="grid gap-1 pl-2">{moreNav.map((item) => navLink(item))}</div>
+            </details> : null}
           </nav>
         </div>
 
@@ -382,12 +359,18 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="px-4 py-4 sm:px-6 lg:px-7">{children}</main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
-        {mainNav.slice(0, 5).map((item) => (
+      <nav aria-label="Mobile workspace" className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white lg:hidden">
+        {primaryNav.slice(0, 4).map((item) => (
           <Link key={item.href} href={item.href} prefetch={false} className="px-2 py-3 text-center text-xs font-semibold text-slate-700">
-            {item.label}
+            {navLabel(item.label)}
           </Link>
         ))}
+        {primaryNav.length > 4 || moreNav.length ? <details>
+          <summary className="cursor-pointer px-2 py-3 text-xs font-semibold text-slate-700">More</summary>
+          <div className="absolute inset-x-0 bottom-full max-h-[60vh] overflow-auto bg-[var(--solva-navy-900)] p-3">
+            {[...primaryNav.slice(4), ...moreNav].map((item) => navLink(item))}
+          </div>
+        </details> : null}
       </nav>
       <Link
         href="/support"

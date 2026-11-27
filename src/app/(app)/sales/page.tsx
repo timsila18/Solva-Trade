@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Clock3, Eye, FileText, ReceiptText, UserPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Eye, FileText, ReceiptText } from "lucide-react";
+import { SalesPanel, SalesTabs } from "@/components/app/sales-tabs";
 import { CustomerInvoiceSearch } from "@/components/app/customer-invoice-search";
 import { SalesHistory } from "@/components/app/sales-history";
 import { SearchableSelect } from "@/components/app/searchable-select";
@@ -7,7 +8,7 @@ import { ProductQuantityReportForm } from "@/components/app/product-quantity-rep
 import { completeProcessAction, reverseSalesInvoiceAction } from "@/app/(app)/actions";
 import { PersistedForm } from "@/components/app/persisted-form";
 import { PinProtectedSubmitButton } from "@/components/app/pin-protected-export";
-import { EmptyState, MetricCard, PageHero, PlainCard } from "@/components/ui/premium";
+import { EmptyState, MetricCard, PlainCard } from "@/components/ui/premium";
 import { salesWorkflows } from "@/lib/sales-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient, getSupabaseUser } from "@/lib/supabase/server";
@@ -302,15 +303,17 @@ export default async function SalesPage({
 
   return (
     <div className="pb-24">
-      <PageHero
-        eyebrow="Sales"
-        title="Sell, get paid, and know who owes you."
-        description="This page keeps sales simple: create the sale, deliver the goods, then follow up on payment."
-        primaryAction={{ label: "New Sale", href: "/sales/invoices", icon: ReceiptText }}
-        secondaryAction={{ label: "Add Customer", href: "/customers/new" }}
-        insight="I will warn you when a customer is buying less, paying late, or ordering stock that may run out."
-      />
-
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold text-slate-950">Sales</h1>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/customers/new" className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold">Add customer</Link>
+          <Link href="/sales/invoices" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-blue-700 px-4 text-sm font-semibold text-white"><ReceiptText className="h-4 w-4" />New sale</Link>
+        </div>
+      </header>
+      <SalesTabs pendingCount={invoicesNeedingFollowUp.length} defaultView={historyCustomerQuery ? "history" : "pending"}>
+      <SalesPanel view="pending">
+      <details id="pending-payment" className="mt-4 scroll-mt-16 rounded-md border border-slate-200 bg-white p-3">
+      <summary className="cursor-pointer text-sm font-semibold">Sales overview and actions</summary>
       <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {storyCards.map((card) => (
           <MetricCard key={card.label} {...card} />
@@ -329,15 +332,14 @@ export default async function SalesPage({
         ))}
       </section>
 
-      <section className="mt-6 rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
-        <div className="grid gap-4 lg:grid-cols-4">
+      </details>
+      </SalesPanel>
+      <SalesPanel view="history">
+      <section id="sales-history" className="mt-5 rounded-lg border border-slate-200 bg-white p-4">
+        <div>
           <div>
             <p className="text-sm font-semibold text-[var(--solva-blue-700)]">Sales History</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-950">View invoices, payments, balances and receipts</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Paid and concluded sales stay here. Only invoices still waiting for payment remain in the follow-up list below.
-            </p>
-            <SalesHistory initialQuery={historyCustomerQuery} rows={completedInvoices.map((invoice) => ({
+            <SalesHistory initialQuery={historyCustomerQuery} standalone rows={completedInvoices.map((invoice) => ({
               id: invoice.id,
               canCredit: ["posted", "partially_paid", "paid", "overdue"].includes(invoice.status ?? ""),
               customerName: customerName(invoice),
@@ -348,43 +350,13 @@ export default async function SalesPage({
               phone: (Array.isArray(invoice.customers) ? invoice.customers[0]?.phone : invoice.customers?.phone) ?? "",
             }))} />
           </div>
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-emerald-700">Customer Sales Reports</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-950">Sales by customer</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Pick all customers or one customer, choose dates, then download.</p>
-            <a
-              href="#customer-sales-reports"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-slate-950 px-5 text-sm font-semibold text-white"
-            >
-              <FileText className="h-4 w-4" />
-              Open Reports
-            </a>
-          </div>
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-amber-700">Supplier Sales Reports</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-950">Profit by supplier</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">See whose goods sold best and brought the strongest gross profit.</p>
-            <a
-              href="#supplier-sales-reports"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-slate-950 px-5 text-sm font-semibold text-white"
-            >
-              <FileText className="h-4 w-4" />
-              Open Reports
-            </a>
-          </div>
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-rose-700">Accountant VAT Report</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-950">KRA PIN sales</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Choose the VAT reporting dates before generating.</p>
-            <a
-              href="#vat-filing-report"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-slate-950 px-5 text-sm font-semibold text-white"
-            >
-              <FileText className="h-4 w-4" />
-              Open Report
-            </a>
-          </div>
         </div>
+      </section>
+      </SalesPanel>
+      <SalesPanel view="reports">
+      <section id="sales-reports" className="mt-5 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Sales reports</h2>
+        <Link href="/reports" className="text-sm font-semibold text-blue-700">Full report centre</Link>
       </section>
 
       <section id="customer-sales-reports" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
@@ -395,7 +367,7 @@ export default async function SalesPage({
           </div>
           <Link href="/reports" className="text-sm font-semibold text-[var(--solva-blue-700)]">Full report centre</Link>
         </div>
-        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-[1.4fr_1fr_1fr_auto] md:items-end">
+        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto] xl:items-end">
           <input type="hidden" name="module" value="Sales" />
           <input type="hidden" name="process" value="Customer Sales Statement" />
           <label className="text-sm font-semibold text-slate-700">
@@ -418,6 +390,8 @@ export default async function SalesPage({
         </form>
       </section>
 
+      </SalesPanel>
+      <SalesPanel view="pending">
       <section id="credit-note" aria-labelledby="credit-note-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold text-[var(--solva-blue-700)]">Customer returns</p>
         <h2 id="credit-note-heading" className="mt-1 text-xl font-semibold text-slate-950">Generate Credit Note</h2>
@@ -425,6 +399,8 @@ export default async function SalesPage({
         <p className="mt-2 text-sm">Use <strong>Create Credit Note</strong> beside the original invoice in Sales History or the payment confirmation queue.</p>
       </section>
 
+      </SalesPanel>
+      <SalesPanel view="reports">
       <section id="product-quantity-reports" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
           <div><p className="text-sm font-semibold text-[var(--solva-blue-700)]">Product quantities sold</p><h2 className="mt-1 text-xl font-semibold text-slate-950">Generate Product Sales Report</h2></div>
@@ -439,9 +415,9 @@ export default async function SalesPage({
             <p className="text-sm font-semibold text-amber-700">Supplier sales reports</p>
             <h2 className="mt-1 text-xl font-semibold text-slate-950">Download sales and profit by supplier/source</h2>
           </div>
-          <Link href="/reports" className="text-sm font-semibold text-[var(--solva-blue-700)]">Full report centre</Link>
+          <span className="inline-flex items-center gap-1 self-start rounded-md bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-800"><Eye className="h-4 w-4" aria-hidden="true" />Owner PIN required</span>
         </div>
-        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-[1.3fr_1fr_1fr_1fr_auto] md:items-end">
+        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-2 2xl:grid-cols-[1.3fr_1fr_1fr_1fr_auto] 2xl:items-end">
           <input type="hidden" name="module" value="Sales" />
           <input type="hidden" name="process" value="Profit by Supplier and Source Report" />
           <label className="text-sm font-semibold text-slate-700">
@@ -497,7 +473,7 @@ export default async function SalesPage({
           </div>
           <Link href="/reports" className="text-sm font-semibold text-[var(--solva-blue-700)]">Full report centre</Link>
         </div>
-        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+        <form action="/api/exports" className="mt-4 grid gap-3 rounded-md bg-slate-50 p-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_auto] xl:items-end">
           <input type="hidden" name="module" value="Tax" />
           <input type="hidden" name="process" value="KRA ETR Sales Report" />
           <label className="text-sm font-semibold text-slate-700">
@@ -516,6 +492,8 @@ export default async function SalesPage({
         </form>
       </section>
 
+      </SalesPanel>
+      <SalesPanel view="pending">
       <section id="invoice-history" className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <details className="mb-5 rounded-lg border border-cyan-200 bg-cyan-50/40">
           <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-sm font-black text-slate-950">
@@ -573,7 +551,7 @@ export default async function SalesPage({
             <p className="text-sm font-semibold text-emerald-700">Sales and payments</p>
             <h2 className="mt-1 text-xl font-semibold text-slate-950">Payment confirmation queue</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Only unpaid and part-paid invoices appear here. Once payment is confirmed, the sale moves into the Sales History card above.
+              Unpaid and part-paid invoices stay here. Fully paid sales appear in Sales History.
             </p>
           </div>
           {invoicesNeedingFollowUp.length ? (
@@ -602,7 +580,7 @@ export default async function SalesPage({
               const age = daysSince(invoice.invoice_date);
               const shouldRemind = balance > 0 && age >= 3;
               return { id: invoice.id, customerName: customerName(invoice), invoiceNumber: invoice.invoice_number ?? "", otherDetails: `${invoice.invoice_date ?? ""} ${total} ${balance}`, content: (
-                <article key={invoice.id} className="grid gap-4 bg-white p-4 lg:grid-cols-[1.35fr_1fr_1.25fr] lg:items-center">
+                <article key={invoice.id} className="grid gap-3 bg-white p-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.45fr)] xl:items-start">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold text-slate-950">{invoice.invoice_number || "Sale without number"}</h3>
@@ -631,7 +609,7 @@ export default async function SalesPage({
                       Sale date {invoice.invoice_date || "not dated"} {age ? `- ${age} day${age === 1 ? "" : "s"} old` : ""}
                     </p>
                   </div>
-                  <dl className="grid grid-cols-3 gap-2 text-sm">
+                  <dl className="grid grid-cols-3 gap-1 text-sm tabular-nums">
                     <div className="rounded-md bg-slate-50 p-3">
                       <dt className="text-xs font-semibold text-slate-500">Total</dt>
                       <dd className="mt-1 font-semibold text-slate-950">{money(total)}</dd>
@@ -645,7 +623,7 @@ export default async function SalesPage({
                       <dd className="mt-1 font-semibold text-amber-950">{money(balance)}</dd>
                     </div>
                   </dl>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex min-w-0 flex-wrap items-start gap-2">
                     {reversed ? (
                       <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">
                         This sale was reversed. Stock has been restored and the invoice no longer counts in live totals.
@@ -656,7 +634,7 @@ export default async function SalesPage({
                         Download PAID receipt
                       </a>
                     ) : (
-                      <PersistedForm action={completeProcessAction} draftKey={`solva-trade:payment:${invoice.id}`} className="grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+                      <PersistedForm action={completeProcessAction} draftKey={`solva-trade:payment:${invoice.id}`} className="grid w-full gap-2 rounded-md bg-slate-50 p-2">
                         <input type="hidden" name="module" value="Sales" />
                         <input type="hidden" name="process" value="Customer Payments" />
                         <input type="hidden" name="document" value="Sales Receipt" />
@@ -679,15 +657,18 @@ export default async function SalesPage({
                         <input type="hidden" name="field_payment_method" value="Cash" />
                         <input type="hidden" name="field_require_owner_pin" value="1" />
                         <input type="hidden" name="field_payment_request_id" value={`invoice:${invoice.id}:${paid.toFixed(2)}:${balance.toFixed(2)}`} />
-                        <label className="text-xs font-semibold text-slate-600" htmlFor={`amount-${invoice.id}`}>Amount received</label>
-                        <input id={`amount-${invoice.id}`} name="field_amount" type="number" min="0.01" max={balance.toFixed(2)} step="0.01" defaultValue={balance.toFixed(2)} className="min-h-11 w-full rounded-md border border-slate-300 px-3 text-sm font-semibold" />
-                        <details className="rounded-md border border-slate-200 bg-white p-2">
-                          <summary className="flex cursor-pointer items-center justify-center gap-2 text-xs font-black text-slate-800"><Eye className="h-3.5 w-3.5" /> Confirm & receipt</summary>
+                        <div className="grid min-w-0 items-start gap-2 min-[500px]:grid-cols-[minmax(0,1fr)_auto]">
+                        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" htmlFor={`amount-${invoice.id}`}>Amount received
+                        <input id={`amount-${invoice.id}`} name="field_amount" type="number" min="0.01" max={balance.toFixed(2)} step="0.01" defaultValue={balance.toFixed(2)} className="min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold" />
+                        </label>
+                        <details className="min-w-0 min-[500px]:mt-5">
+                          <summary className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-blue-300 bg-white px-3 text-xs font-semibold text-blue-800"><Eye className="h-3.5 w-3.5 shrink-0" /> Confirm & receipt</summary>
                           <div className="mt-2 grid gap-2">
                             <input name="field_payment_pin" type="password" inputMode="numeric" pattern="[0-9]*" required placeholder="Owner PIN" className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-semibold" />
                             <button type="submit" className="min-h-10 rounded-md bg-[var(--solva-blue-700)] px-4 text-sm font-semibold text-white">Confirm payment</button>
                           </div>
                         </details>
+                        </div>
                         <p className="text-xs leading-5 text-slate-500">Use the full balance for paid, or a smaller amount for part payment.</p>
                       </PersistedForm>
                     )}
@@ -747,6 +728,8 @@ export default async function SalesPage({
         )}
       </section>
 
+      </SalesPanel>
+      <SalesPanel view="reports">
       <section className="mt-6">
         <div className="flex flex-col justify-between gap-2 md:flex-row md:items-end">
           <div>
@@ -775,31 +758,8 @@ export default async function SalesPage({
         </div>
       </section>
 
-      <section className="mt-6 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <EmptyState
-          title="No sales yet"
-          description="Create your first sale to start tracking customer balances, delivery readiness and daily revenue."
-          action={{ label: "Create First Sale", href: "/sales/invoices" }}
-        />
-        <EmptyState
-          title="No customers yet"
-          description="Customers help you save phone numbers, track balances and follow up on payments without searching through notebooks."
-          action={{ label: "Add First Customer", href: "/customers/new" }}
-        />
-      </section>
-
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-          <div>
-            <h2 className="font-semibold">Best next step</h2>
-            <p className="mt-2 text-sm text-slate-600">Start with a customer, then create a sale. Solva will remember the defaults next time.</p>
-          </div>
-          <Link href="/customers/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-emerald-700 px-4 py-3 text-sm font-semibold text-white">
-            <UserPlus className="h-4 w-4" />
-            Add Customer
-          </Link>
-        </div>
-      </section>
+      </SalesPanel>
+      </SalesTabs>
     </div>
   );
 }

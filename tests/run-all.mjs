@@ -22,6 +22,7 @@ const suites = [
   "sales-history",
   "map-with-concurrency",
   "export-performance",
+  "payment-completion",
 ];
 
 for (const suite of suites) {
