@@ -7,20 +7,27 @@ const emailSchema = z.preprocess(
 );
 const passwordSchema = z.string().min(8);
 
+function redirectToAppPath(url: URL, status: number) {
+  return new NextResponse(null, {
+    status,
+    headers: { Location: `/${url.pathname.replace(/^\/+/, "")}${url.search}${url.hash}` },
+  });
+}
+
 export function redirectTo(request: NextRequest, path: string, status = 303) {
-  return NextResponse.redirect(new URL(path, request.url), status);
+  return redirectToAppPath(new URL(path, request.url), status);
 }
 
 export function redirectWithError(request: NextRequest, path: string, message: string) {
   const url = new URL(path, request.url);
   url.searchParams.set("error", message);
-  return NextResponse.redirect(url, 303);
+  return redirectToAppPath(url, 303);
 }
 
 export function redirectWithMessage(request: NextRequest, path: string, message: string) {
   const url = new URL(path, request.url);
   url.searchParams.set("message", message);
-  return NextResponse.redirect(url, 303);
+  return redirectToAppPath(url, 303);
 }
 
 export function parseEmail(formData: FormData) {
